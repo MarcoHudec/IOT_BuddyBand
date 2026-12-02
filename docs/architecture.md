@@ -17,7 +17,7 @@ Deadline: **Wed 9 Dec 2026** (code, report ≤ 7 pages, poster, demo). That leav
 | 1 | **Cloud is no longer "optional"** – it becomes a small but real tier (Azure IoT Hub + storage + alert) | Final-project requirement explicitly lists *Sensing, Comm, **Cloud**, Data visualization*; course goal is "IoT solutions using major cloud platforms" (L1 p.5, p.7) |
 | 2 | **Edge-first split**: all safety logic stays on band + gateway; cloud only gets alarms, stage changes, 1-min summaries, incident GPS | Must work in a forest without internet; also keeps us under the IoT Hub free-tier quota (§5.5) |
 | 3 | **Store-and-forward via a durable RabbitMQ queue** on the Pi (`cloud.outbox`) + idempotent cloud writes keyed by `(band, seq)` | Shows L7 (queueing/buffering) and L2 (at-least-once + dedup) on our own data |
-| 4 | **GPS armed at stage 1, reported at stage 2** (instead of switched on at stage 2) | Cold start is 30 s+; a fix must already exist when the child becomes critical |
+| 4 | **GPS on and reported from stage 1** (instead of switched on at stage 2) | Cold start is 30 s+; a fix must already exist when the child becomes critical |
 | 5 | **SOS = double-tap** on the MMA8452Q (built-in pulse detection) | The kit has no push button; the accelerometer does this in hardware |
 | 6 | **Latched ALARM on isolated bands** (resend every 5 s until ACK), random boot sequence number | Isolated band currently gives up after 5×500 ms; reboot can collide with duplicate cache |
 | 7 | **MQTT Last Will** for the teacher band + retained per-band state, per-client RabbitMQ users | L4 (LWT, security); dashboard immediately knows when the teacher band is gone |
@@ -162,11 +162,11 @@ internet; the cloud gets what is useful after the fact or far away.**
 | D6 binary over air, JSON over MQTT | ✅ keep | Add gateway-side `ts` (Pi time) and `gw` fields; teacher band has no RTC |
 | D7 isolation by teacher timeout | ✅ keep + gateway watchdog | If the teacher band disappears (LWT fires), the Pi raises `teacher_offline` – otherwise isolation would silently stop being detected |
 | D8 serial debug only | ✅ keep, with fallback | If coexistence measurement (open point) shows > 10 % scan loss, the teacher band forwards the same JSON lines over USB to the Pi (`serial_bridge.py` → MQTT). Data path stays identical upstream |
-| (new) D9 GPS duty-cycle | change | GPS `EN` high at **stage 1**, GPS packets sent from **stage 2**, `EN` low 60 s after returning to stage 0. Hot fix ready when needed, still off > 90 % of an outing |
+| (new) D9 GPS duty-cycle | change | GPS `EN` high at **stage 1**, GPS packets sent from **stage 1** (every 15 s, from stage 2 every 5 s; changed 2 Dec: otherwise no last position if the link breaks before stage 2), `EN` low 60 s after returning to stage 0. Hot fix ready when needed, still off > 90 % of an outing |
 | (new) D10 stage logic with hysteresis | add | See §4.1 |
-| (new) D11 MQTT QoS / LWT / retained | add | PubSubClient publishes QoS 0 only → reliability comes from TCP + band-level ACK; teacher band publishes only after `publish()` returns true before it sends the BLE ACK. LWT `buddyband/<g>/teacher/online` = `false`, retained. Per-band `state` retained so a freshly opened dashboard is complete |
+| (new) D11 MQTT QoS / LWT / retained | add | PubSubClient publishes QoS 0 only → reliability comes from TCP + band-level ACK; teacher band ACKs at once (it heard the alarm) and keeps alarms in a RAM buffer (24) until `publish()` returns true (changed 2 Dec: a band must get its ACK also without Wi-Fi). LWT `buddyband/<g>/teacher/online` = `false`, retained. Per-band `state` retained so a freshly opened dashboard is complete |
 | (new) D12 security | add | RabbitMQ: no more `admin/admin` for devices – users `teacher-band` (publish `buddyband.<g>.band.#`, subscribe `cmd`), `nodered`, `logger`, `forwarder` with topic permissions. Wi-Fi WPA2. Cloud link TLS + SAS token (IoT Hub requires it). Optional stretch: 4-byte truncated HMAC per packet (17 + 4 = 21 ≤ 24 B budget) against spoofed CMD/ACK |
-| (new) D13 privacy | add | GPS leaves the gateway **only during incidents** (stage ≥ 2); cloud retention 30 days; no child names on bands or in cloud, only node IDs (mapping lives on the teacher's phone/dashboard) |
+| (new) D13 privacy | add | GPS leaves the gateway **only when a child moves away** (stage ≥ 1); cloud retention 30 days; no child names on bands or in cloud, only node IDs (mapping lives on the teacher's phone/dashboard) |
 | (new) D14 Kafka not used | document | Course covers Kafka (L1/L2), but our rate is ~2 msg/s; Kafka targets high-velocity ingestion (L4 p.6). RabbitMQ gives us MQTT *and* AMQP with one broker on a Pi. Good point for the oral exam |
 
 ### 4.1 Stage logic proposal (WP1, thresholds from calibration)
@@ -249,8 +249,8 @@ Rules:
 | --- | --- | --- |
 | Alarms + stage changes | ~ 1/min worst case | ~ 500 |
 | 1-min summaries | 1/min | 480 |
-| GPS during incidents | 1/5 s, maybe 10 min/day | ~ 120 |
-| **Total** | | **≈ 1 100 ≪ 8 000** (IoT Hub F1 limit) |
+| GPS while moving away | 1/15 s in stage 1 (≈ 1 h/day), 1/5 s from stage 2 (≈ 10 min/day) | ~ 360 |
+| **Total** | | **≈ 1 350 ≪ 8 000** (IoT Hub F1 limit) |
 
 ---
 

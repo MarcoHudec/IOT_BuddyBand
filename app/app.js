@@ -15,12 +15,12 @@ const STAGES = [
 // only every 30 s per band (cloud_forwarder.py), so allow 75 s there.
 let LOST_MS = 8000;
 const TEACHER = 0;
-// GPS: bands send a position every 5 s from stage "critical" (firmware config.h GPS_INTERVAL_MS).
+// GPS: bands send a position from stage "drifting" (every 15 s, from "critical" every 5 s; firmware config.h).
 // The app shows only the last one, and only once the connection is gone ("last known position").
 const COLORS = ["#334155", "#3b82f6", "#8b5cf6", "#ec4899", "#14b8a6", "#f97316", "#0ea5e9", "#a855f7", "#84cc16"];
 
 const state = {
-  bands: new Map(),        // id -> { id, status, statusAt, gps: {lat, lon}, gpsAt, lastAlarm, timeout }
+  bands: new Map(),        // id -> { id, status, statusAt, checkSince, gps: {lat, lon}, gpsAt, timeout }
   alarms: [],              // newest first
   teacherOnline: null,
   conn: "connecting",
@@ -69,7 +69,11 @@ function band(id) {
 function onEvent(ev) {
   if (ev.kind === "status") {
     const b = band(ev.band);
-    b.status = ev.data; b.statusAt = ev.at; b.timeout = false;
+    if (ev.retained) {                                 // stored by the broker, age unknown: not a sign of life
+      if (!b.status) { b.status = ev.data; b.checkSince = ev.at; }
+    } else {
+      b.status = ev.data; b.statusAt = ev.at; b.checkSince = null; b.timeout = false;
+    }
   } else if (ev.kind === "gps") {
     setGps(band(ev.band), ev.data, ev.at);
     saveGps();
@@ -78,13 +82,13 @@ function onEvent(ev) {
     const a = { ...ev.data, band: ev.band, at: ev.at };
     // the band re-sends an alarm until it is acknowledged: show each (stage, prev, reason) once per 10 s
     const dup = state.alarms.find((x) => x.band === a.band && x.stage === a.stage && x.prev === a.prev &&
-                                        x.reason === a.reason && a.at - x.at < 10000);
+                                        x.reason === a.reason && Math.abs(a.at - x.at) < 10000);
     if (!dup) {
       state.alarms.unshift(a);
+      state.alarms.sort((x, y) => y.at - x.at);        // alarms buffered while offline arrive late
       state.alarms.length = Math.min(state.alarms.length, 200);
       if (!ev.history && (a.stage >= 2 || a.reason >= 2 || a.reason === 0)) alertSound(a.reason === 3 ? 3 : 1);
     }
-    b.lastAlarm = a;
     if (a.reason === 0 && a.at >= (b.statusAt || 0)) b.timeout = true;   // an older timeout must not hide newer status
   } else if (ev.kind === "summary") {
     // the summary is published by the teacher band, so it is online (cloud only gets "online" on changes)
@@ -127,17 +131,19 @@ function onConn(s, detail) {
 }
 
 // ------------------------------------------------------------------ derived
-const isLost = (b, now) => !!b.status && (b.timeout || now - b.statusAt > LOST_MS);
-function effectiveStage(b, now) {
-  if (!b.status) return null;
+const isLost = (b, now) => !!b.status && (b.timeout || now - (b.checkSince ?? b.statusAt) > LOST_MS);
+function effectiveStage(b, now) {                      // null = not known (yet)
+  if (!b.status || (b.checkSince && !isLost(b, now))) return null;
   return isLost(b, now) ? 3 : b.status.stage;
 }
+const isLive = (b, now) => !isLost(b, now) && effectiveStage(b, now) != null;
 const children = () => [...state.bands.values()].filter((b) => !isTeacher(b.id)).sort((a, b) => a.id - b.id);
 
 function groupState(now) {
   const kids = children().filter((b) => b.status);
   const by = [[], [], [], []];
-  for (const b of kids) by[effectiveStage(b, now)].push(b);
+  const checking = kids.filter((b) => effectiveStage(b, now) == null);
+  for (const b of kids) by[effectiveStage(b, now)]?.push(b);
   const sos = state.alarms.find((a) => (a.reason === 2 || a.reason === 3) && now - a.at < 30000);
   const list = (arr) => arr.map((b) => name(b.id)).join(", ");
   let g;
@@ -147,6 +153,7 @@ function groupState(now) {
   else if (by[3].length) g = { cls: "s3", text: `${list(by[3])} ${by[3].length > 1 ? "haben" : "hat"} keinen Kontakt`, sub: "Bitte suchen und zurückrufen." };
   else if (by[2].length) g = { cls: "s2", text: `${list(by[2])} fast außer Reichweite`, sub: "Jetzt zurückrufen." };
   else if (by[1].length) g = { cls: "s1", text: `${list(by[1])} entfernt sich`, sub: "Im Auge behalten." };
+  else if (checking.length) g = { cls: "none", text: "Verbindung wird geprüft …", sub: `Warte auf ${list(checking)}.` };
   else g = { cls: "s0", text: kids.length === 1 ? "Das Kind ist bei der Gruppe" : `Alle ${kids.length} Kinder beisammen`,
              sub: "Alles in Ordnung." };
   g.counts = by.map((a) => a.length);
@@ -178,10 +185,11 @@ function render() {
   updateMap(now);
 }
 
-function setHtml(el, html) { if (el.innerHTML !== html) el.innerHTML = html; }
+// Compares with the last string, not with el.innerHTML: the browser rewrites HTML/SVG, so that never matched.
+function setHtml(el, html) { if (el.lastHtml !== html) { el.lastHtml = html; el.innerHTML = html; } }
 
-// Each card element is created once; only its body is updated, so the recall button
-// is never replaced while the teacher taps it.
+// Each card element is created once; only its body and the texts are updated, so the
+// buttons and links are never replaced while the teacher taps them.
 function renderCards(now) {
   const grid = document.getElementById("bands");
   const kids = children();
@@ -192,26 +200,44 @@ function renderCards(now) {
     if (!el) {
       el = document.createElement("article");
       el.dataset.band = b.id;
-      el.innerHTML = `<div class="body"></div>${source.canSend ? `<button data-recall="${b.id}">🔔 ${esc(name(b.id))} zurückrufen</button>` : ""}`;
+      el.innerHTML = `<div class="body"></div>
+        <div class="gps" hidden>📍 <span class="gps-text"></span><span class="loc-links">
+          <button type="button" class="link" data-show="${b.id}">Auf Karte</button>
+          <a target="_blank" rel="noopener">Google Maps</a></span></div>
+        ${source.canSend ? `<button data-recall="${b.id}">🔔 ${esc(name(b.id))} zurückrufen</button>` : ""}`;
       const next = [...grid.children].find((c) => Number(c.dataset.band) > b.id);   // keep numeric order
       grid.insertBefore(el, next || null);
     }
     const { cls, html } = card(b, now);
     el.className = `card ${cls}`;
     setHtml(el.querySelector(".body"), html);
+    updateLocation(el.querySelector(".gps"), b, now);
   }
+}
+
+// Only for a lost child: where was it last seen?
+function updateLocation(el, b, now) {
+  el.hidden = !isLost(b, now);
+  if (el.hidden) return;
+  const g = b.gps;
+  el.className = `gps ${g ? "last" : "wait"}`;
+  setHtml(el.querySelector(".gps-text"), g ? `<b>Letzter bekannter Standort</b> · ${ago(b.gpsAt, now)}` : "Kein GPS-Standort empfangen");
+  el.querySelector(".loc-links").hidden = !g;
+  el.querySelector(".link").hidden = !window.L;        // no map without internet
+  if (g) el.querySelector("a").href = `https://maps.google.com/?q=${g.lat},${g.lon}`;
 }
 
 function card(b, now) {
   const st = effectiveStage(b, now);
   const s = b.status || {};
   const lost = isLost(b, now);
-  const stage = st == null ? { name: "–", cls: "none", say: "noch keine Daten" } : STAGES[st];
-  const sig = signal(lost ? null : s.rssi);
-  const say = lost ? `keine Meldung ${ago(b.statusAt, now)} – außer Reichweite oder ausgeschaltet` : stage.say;
+  const unknown = lost || st == null;                  // the stored values say nothing about now
+  const stage = st == null ? { name: "–", cls: "none", say: b.status ? "– Verbindung wird geprüft …" : "– noch keine Daten" } : STAGES[st];
+  const sig = signal(unknown ? null : s.rssi);
+  const say = lost ? `keine Meldung ${b.statusAt ? ago(b.statusAt, now) : "seit dem Öffnen der App"} – außer Reichweite oder ausgeschaltet` : stage.say;
 
   let nbHtml;
-  if (lost) nbHtml = `<small>unbekannt</small>`;
+  if (unknown) nbHtml = `<small>unbekannt</small>`;
   else if (Array.isArray(s.nb)) {
     const chips = s.nb.map((n) => {
       const q = signal(n.rssi);
@@ -229,24 +255,15 @@ function card(b, now) {
   // so a band that hears the teacher band directly counts as direct
   const direct = !s.hops || (Array.isArray(s.nb) && s.nb.some((n) => isTeacher(n.id)));
   const via = !direct ?`über ${s.hops} ${s.hops > 1 ? "andere Kinder" : "anderes Kind"} weitergeleitet` : "direkt beim Lehrer-Band";
-  let gps = "";
-  if (lost) {                                        // only now: where was the child last seen?
-    const g = b.gps;
-    gps = g ? `<div class="gps last">📍 <span><b>Letzter bekannter Standort</b> · ${ago(b.gpsAt, now)}</span>
-        <span class="loc-links"><button type="button" class="link" data-show="${b.id}">Auf Karte</button>
-        <a href="https://maps.google.com/?q=${g.lat},${g.lon}" target="_blank" rel="noopener">Google Maps</a></span></div>`
-      : `<div class="gps wait">📍 <span>Kein GPS-Standort empfangen</span></div>`;
-  }
   const html = `
     <header>${avatar(b.id)}<div><h3>${esc(name(b.id))}</h3>${name(b.id) === `Band ${b.id}` ? "" : `<small>Band ${b.id}</small>`}</div><span class="badge">${stage.name}</span></header>
     <p class="say">${esc(name(b.id))} ${say}</p>
     <dl class="rows">
       <dt>Signal</dt><dd title="stärkstes Signal zu einem Nachbarn${s.rssi > -128 ? ` (${s.rssi} dBm)` : ""}">${bars(sig.q)}${sig.dist} <small>· ${sig.word}</small></dd>
       <dt>Nachbarn</dt><dd>${nbHtml}</dd>
-      <dt>Verbindung</dt><dd>${lost ? "<b>keine</b>" : via}</dd>
+      <dt>Verbindung</dt><dd>${lost ? "<b>keine</b>" : unknown ? "–" : via}</dd>
       <dt>Zuletzt</dt><dd>${ago(b.statusAt, now)}</dd>
-    </dl>
-    ${gps}`;
+    </dl>`;
   return { cls: stage.cls, html };
 }
 
@@ -256,7 +273,7 @@ function renderNet(now) {
   const W = 420, H = 300, cx = W / 2, cy = H / 2 - 6, R = 108;
   const kids = children();
   const ids = new Set(kids.map((b) => b.id));
-  for (const b of kids) if (!isLost(b, now)) for (const n of b.status?.nb || []) if (!isTeacher(n.id)) ids.add(n.id);
+  for (const b of kids) if (isLive(b, now)) for (const n of b.status?.nb || []) if (!isTeacher(n.id)) ids.add(n.id);
   const list = [...ids].sort((a, b) => a - b);
   const pos = new Map([[TEACHER, [cx, cy]]]);
   list.forEach((id, i) => {
@@ -267,7 +284,7 @@ function renderNet(now) {
   const edges = new Map();               // "a-b" -> best rssi of both directions
   let anyNb = false;
   for (const b of kids) {
-    if (isLost(b, now) || !Array.isArray(b.status?.nb)) continue;
+    if (!isLive(b, now) || !Array.isArray(b.status?.nb)) continue;
     anyNb = true;
     for (const n of b.status.nb) {
       if (!pos.has(n.id)) continue;
@@ -398,8 +415,8 @@ async function main() {
   cfg = await fetch("config.json", { cache: "no-store" }).then((r) => r.json())
     .catch(() => ({ mode: location.protocol === "https:" ? "cloud" : "local", group: 1 }));  // cloud copy has no config.json
   cfg.group ??= 1;
-  LOST_MS = (cfg.lost_s ?? (cfg.mode === "cloud" ? 75 : 8)) * 1000;
   if (new URLSearchParams(location.search).has("demo")) cfg.mode = "demo";
+  LOST_MS = (cfg.lost_s ?? (cfg.mode === "cloud" ? 75 : 8)) * 1000;
   source = cfg.mode === "cloud" ? new CloudSource(cfg) : cfg.mode === "demo" ? new DemoSource(cfg) : new LocalSource(cfg);
   document.getElementById("trip").textContent = `${cfg.trip || "Ausflug"} · Gruppe ${cfg.group}`;
   document.getElementById("local-link").href = cfg.local_url || "http://raspberrypi47.local:8080";

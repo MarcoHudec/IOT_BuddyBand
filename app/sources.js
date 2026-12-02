@@ -15,12 +15,13 @@ export class LocalSource {
     const url = this.cfg.mqtt_url || `ws://${host}:15675/ws`;
     this.client = new MqttWs({ url, username: this.cfg.mqtt_user, password: this.cfg.mqtt_password });
     this.client.on("status", (s) => onConn(s === "connected" ? "online" : "offline", s));
-    this.client.on("message", (topic, payload) => {
+    this.client.on("message", (topic, payload, retained) => {
       // buddyband/<g>/band/<id>/<kind> | buddyband/<g>/summary | buddyband/<g>/teacher/online
       const p = topic.split("/");
       const at = Date.now();
       if (p.length === 5 && p[2] === "band") {
-        onEvent({ kind: p[4], band: Number(p[3]), data: safeJson(payload), at });
+        const data = safeJson(payload);               // delay_ms: alarm waited in the teacher band (no MQTT)
+        onEvent({ kind: p[4], band: Number(p[3]), data, at: at - (data.delay_ms || 0), retained });
       } else if (p[2] === "summary") {
         onEvent({ kind: "summary", data: safeJson(payload), at });
       } else if (p[2] === "teacher" && p[3] === "online") {
@@ -125,7 +126,7 @@ export class DemoSource {
         }
         if (st !== prev) emit(id, "alarm", { hops, stage: st, prev, reason: 1 });
         emit(id, "status", { hops, stage: st, neighbours: nb.length, rssi: best, battery: 255, nb: nb.slice(0, 4) });
-        if (st >= 2)                                 // like the firmware: GPS from stage "critical"
+        if (st >= 1)                                 // like the firmware: GPS from stage "drifting"
           emit(id, "gps", { lat: lat0 + y / 111111, lon: lon0 + x / (111111 * Math.cos((lat0 * Math.PI) / 180)), fix_age: 1 });
       }
       if (Math.round(t / 2000) % 45 === 12) emit(ids[0], "alarm", { hops: 0, stage: 0, prev: 0, reason: 3 });
