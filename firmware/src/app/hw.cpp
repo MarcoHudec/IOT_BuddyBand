@@ -161,7 +161,9 @@ void Gps::power(bool on, uint32_t now) {
 
 void Gps::poll(uint32_t now) {
   while (Serial2.available()) {
-    if (parser_.feed(Serial2.read(), now) && on_ && first_fix_ms_ == 0)
+    char c = Serial2.read();
+    if (raw) Serial.write(c);
+    if (parser_.feed(c, now) && on_ && first_fix_ms_ == 0)
       first_fix_ms_ = now - on_since_ ? now - on_since_ : 1;
   }
 }

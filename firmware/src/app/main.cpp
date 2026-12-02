@@ -439,13 +439,16 @@ static void handleSerial(uint32_t now) {
     } else if (strcmp(line, "gps on") == 0 || strcmp(line, "gps off") == 0 || strcmp(line, "gps auto") == 0) {
       gpsForce = line[5] == 'n' ? 1 : line[5] == 'f' ? 0 : -1;
       Serial.printf("# GPS mode: %s\n", gpsForce < 0 ? "auto (D9)" : gpsForce ? "forced on" : "forced off");
+    } else if (strcmp(line, "gps raw") == 0) {
+      gps.raw = !gps.raw;
+      Serial.printf("# GPS raw NMEA output %s\n", gps.raw ? "on" : "off");
 #endif
     } else {
       Serial.print("# commands: ignore <id> | unignore <id> | clear | beep");
 #ifdef ROLE_TEACHER
       Serial.print(" | recall <id> | stop <id>");
 #else
-      Serial.print(" | sos | tamper | gps on|off|auto");
+      Serial.print(" | sos | tamper | gps on|off|auto|raw");
 #endif
       Serial.print("   ignored:");
       for (int i = 0; i < 256; i++) if (ignoreTx[i]) Serial.printf(" %d", i);
