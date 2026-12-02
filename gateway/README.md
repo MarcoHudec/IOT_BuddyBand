@@ -42,6 +42,7 @@ management UI (15672), uses `rabbitmq/rabbitmq.conf`, disables anonymous MQTT an
 | `nodered` | Node-RED, `tools/watch_mqtt.sh` | management tag |
 | `logger` | `consumer/event_logger.py` | |
 | `forwarder` | cloud forwarder (WP3 cloud) | |
+| `app` | teacher app in the browser (Pi copy) | read `buddyband.*`, publish only `buddyband.<g>.cmd.*` |
 | `admin` | management UI | administrator |
 
 ```bash
