@@ -7,6 +7,8 @@
 #include <PubSubClient.h>
 #include <WiFi.h>
 
+#include "outbox.h"
+
 #if __has_include("secrets.h")
 #include "secrets.h"
 #else
@@ -24,6 +26,7 @@ char topicOnline[40], topicCmd[40];
 IPAddress brokerIp;
 bool haveIp = false, mdnsStarted = false, wifiWasUp = false;
 uint32_t lastMqttTry = 0, nPublished = 0, nFailed = 0;
+bb::Outbox outbox;              // alarms only: STATUS / summary are periodic anyway
 
 bool resolveBroker() {
   if (haveIp) return true;
@@ -64,6 +67,16 @@ bool pub(const char* topic, const char* json, bool retain = false) {
   bool ok = mqtt.publish(topic, json, retain);
   ok ? nPublished++ : nFailed++;
   return ok;
+}
+
+// Sends waiting alarms, oldest first; an entry is removed only after publish() succeeded.
+void flushOutbox() {
+  while (!outbox.empty() && mqtt.connected()) {
+    char json[160];
+    outbox.frontJson(json, sizeof json, millis());
+    if (!pub(outbox.front().topic, json)) return;
+    outbox.pop();
+  }
 }
 
 void bandTopic(char* out, size_t n, uint8_t id, const char* kind) {
@@ -115,11 +128,13 @@ void loop(uint32_t now) {
     return;
   }
   mqtt.loop();
+  flushOutbox();
 }
 
 bool online() { return mqtt.connected(); }
 uint32_t published() { return nPublished; }
 uint32_t failed() { return nFailed; }
+uint32_t waiting() { return outbox.size(); }
 
 const char* stateText() {
   if (WiFi.status() != WL_CONNECTED) return "wifi-down";
@@ -150,7 +165,8 @@ void publishAlarm(const bb::Packet& p) {
   bandTopic(topic, sizeof topic, h.src, "alarm");
   snprintf(json, sizeof json, "{\"seq\":%u,\"hops\":%u,\"stage\":%u,\"prev\":%u,\"reason\":%u}",
            h.seq, bb::hops(h), a.stage, a.prev_stage, a.reason);
-  pub(topic, json);
+  outbox.push(topic, json, millis());
+  flushOutbox();
 }
 
 void publishGps(const bb::Packet& p) {
@@ -168,7 +184,8 @@ void publishTimeout(uint8_t src, uint8_t lastStage, uint8_t hops, uint32_t silen
   bandTopic(topic, sizeof topic, src, "alarm");
   snprintf(json, sizeof json, "{\"seq\":0,\"hops\":%u,\"stage\":%u,\"prev\":%u,\"reason\":%u,\"silent_ms\":%lu}",
            hops, bb::STAGE_ISOLATED, lastStage, REASON_TEACHER_TIMEOUT, (unsigned long)silentMs);
-  pub(topic, json);
+  outbox.push(topic, json, millis());
+  flushOutbox();
 }
 
 void publishSummary(uint8_t connected, uint8_t total, const char* led) {

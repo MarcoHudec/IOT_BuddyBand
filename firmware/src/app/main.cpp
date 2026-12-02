@@ -10,7 +10,7 @@
 //        ACK + per-child isolation detection by STATUS timeout, CMD recall (teacher)
 //   WP3: teacher – Wi-Fi + MQTT uplink to the Pi (uplink.cpp, protocol.md §7)
 //   WP4: band  – reed tamper alarm, double-tap SOS (MMA8452Q), GPS duty cycle
-//                (on from stage 1, GPS packets from stage 2, D9), piezo feedback
+//                (on and sending from stage 1, D9), piezo feedback
 //        teacher – LEDs show the group state, piezo per alarm, GPS print
 //   Debug: serial commands (type 'help')
 // Each remaining TODO names its work package.
@@ -196,12 +196,14 @@ static void serviceSensors(uint32_t now) {
     Serial.printf("# GPS first fix after %lu s (sats=%u)\n", gps.firstFixMs() / 1000, gps.fix().sats);
   }
 
-  // GPS packets from stage "critical" (protocol.md §3.2), unacknowledged: periodic anyway
+  // GPS packets from stage "drifting" (protocol.md §3.2), so that a last position is known
+  // even if the connection breaks before "critical". Unacknowledged: periodic anyway.
   static uint32_t lastGps = 0;
-  if (stage >= bb::STAGE_CRITICAL && gps.fix().valid && now - lastGps >= cfg::GPS_INTERVAL_MS) {
+  const uint32_t gpsEvery = stage >= bb::STAGE_CRITICAL ? cfg::GPS_INTERVAL_MS : cfg::GPS_DRIFT_MS;
+  const uint32_t age = (now - gps.fix().at_ms) / 1000;
+  if (stage >= bb::STAGE_DRIFTING && gps.fix().valid && age < cfg::GPS_MAX_AGE_S && now - lastGps >= gpsEvery) {
     lastGps = now;
-    uint32_t age = (now - gps.fix().at_ms) / 1000;
-    bb::GpsPayload g{gps.fix().lat_e7, gps.fix().lon_e7, static_cast<uint8_t>(age > 255 ? 255 : age)};
+    bb::GpsPayload g{gps.fix().lat_e7, gps.fix().lon_e7, static_cast<uint8_t>(age)};
     bb::Packet p;
     bb::buildPacket(p, GROUP_ID, bb::MSG_GPS, NODE_ID, nextSeq(), g);
     txSched.enqueue(p, now);
@@ -298,9 +300,9 @@ static void printTables(uint32_t now) {
                 neighbours.countActive(now, cfg::ACTIVE_WINDOW_MS),
                 neighbours.bestMedian(now, cfg::ACTIVE_WINDOW_MS), stage, bb::stageName(stage));
 #ifdef ROLE_TEACHER
-  Serial.printf("#   teacher: alarms rx=%lu acks tx=%lu gps rx=%lu | uplink %s published=%lu failed=%lu\n",
+  Serial.printf("#   teacher: alarms rx=%lu acks tx=%lu gps rx=%lu | uplink %s published=%lu failed=%lu waiting=%lu\n",
                 stats.alarmsRx, stats.acksTx, stats.gpsRx, uplink::stateText(), uplink::published(),
-                uplink::failed());
+                uplink::failed(), uplink::waiting());
 #else
   for (uint8_t r = 1; r <= 3; r++) {
     const auto& a = alarmFor(r);
