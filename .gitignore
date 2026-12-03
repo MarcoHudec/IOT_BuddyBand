@@ -12,5 +12,5 @@ __pycache__/
 firmware/src/app/secrets.h
 # teacher app runtime config (contains the MQTT app password)
 app/config.json
-__pycache__/
+# Azure deploy build output
 .python_packages/

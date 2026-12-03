@@ -2,15 +2,16 @@
 
 The Raspberry Pi runs **RabbitMQ** as the single message broker:
 
-- **MQTT** (port 1883) for the teacher band and Node-RED
-- **AMQP** (port 5672) for the Python event logger
+- **MQTT** (port 1883) for the teacher band, MQTT over WebSocket (15675) for the teacher app
+- **AMQP** (port 5672) for the event logger and the cloud forwarder
 
 This is the setup from the course exercises (`amqp/` in the course repo), applied
 to BuddyBand.
 
 ```
-Teacher band ──MQTT──► RabbitMQ (amq.topic) ──MQTT──► Node-RED dashboard
-                                         └──AMQP──► consumer/event_logger.py ──► evaluation/events.csv
+Teacher band ──MQTT──► RabbitMQ (amq.topic) ──WebSocket──► teacher app (app_server.py, port 8080)
+                                         ├──AMQP──► consumer/event_logger.py ──► ~/buddyband-data/events-*.csv
+                                         └──AMQP──► cloud/cloud_forwarder.py ──► Azure IoT Hub
 ```
 
 ## 1. Raspberry Pi and SSH access
@@ -39,7 +40,7 @@ management UI (15672), uses `rabbitmq/rabbitmq.conf`, disables anonymous MQTT an
 | User | Used by | Rights |
 | --- | --- | --- |
 | `teacher-band` | teacher band firmware | publish `buddyband.*`, read only `buddyband.<g>.cmd.*` |
-| `nodered` | Node-RED, `tools/watch_mqtt.sh` | management tag |
+| `nodered` | `tools/watch_mqtt.sh` (name kept from the plan, Node-RED is not used) | management tag |
 | `logger` | `consumer/event_logger.py` | |
 | `forwarder` | cloud forwarder (WP3 cloud) | |
 | `app` | teacher app in the browser (Pi copy) | read `buddyband.*`, publish only `buddyband.<g>.cmd.*` |
@@ -82,19 +83,7 @@ tools/fetch_events.sh                                                     # CSVs
 Verified 17 Nov 2026: during a 2-minute gap without consumer, 238 messages waited in the queue and
 were written within 2 s after the service started; band 2: 60 consecutive seq numbers, no gap.
 
-## 4. Node-RED dashboard
-
-```bash
-bash <(curl -sL https://raw.githubusercontent.com/node-red/linux-installers/master/deb/update-nodejs-and-nodered)
-sudo systemctl enable --now nodered
-```
-
-Install `node-red-dashboard` via *Manage palette*, then build the flow:
-`mqtt in` (broker localhost:1883, admin/admin, topic `buddyband/+/band/+/#`) →
-function (parse topic + JSON) → dashboard widgets. Export the flow to
-`node-red/flows.json` and commit it.
-
-## 5. Wi-Fi hotspot for outdoor tests
+## 4. Wi-Fi hotspot for outdoor tests
 
 The teacher band and the teacher's phone connect to a hotspot opened by the Pi
 (works without internet). Setup with NetworkManager:
@@ -103,7 +92,7 @@ The teacher band and the teacher's phone connect to a hotspot opened by the Pi
 sudo nmcli device wifi hotspot ifname wlan0 ssid BuddyBand password <choose-one>
 ```
 
-## 6. Cloud (optional, week 3)
+## 5. Cloud (optional, week 3)
 
 Forward alarm events (not status) from RabbitMQ to Azure IoT Hub, which also
 speaks MQTT/AMQP. Decide in week 3 depending on progress.

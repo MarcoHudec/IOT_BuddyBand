@@ -11,8 +11,9 @@ HSLU I.MA_IOTSUWO.H26 · Group 4: Marco Hudec, Lino Bucher, Reto Wirz, Milorad B
 | Tier | Component | Technology |
 | --- | --- | --- |
 | Mesh edge | 3 child bands + 1 teacher band (ESP32-WROOM-32D DevKit) | BLE advertising, managed flooding |
-| Gateway | Raspberry Pi 4 B | RabbitMQ (MQTT + AMQP), Node-RED dashboard, Python event logger |
-| Cloud (optional) | Azure IoT Hub | alarm events only |
+| Gateway | Raspberry Pi 4 B | RabbitMQ (MQTT + AMQP), event logger, cloud forwarder, local copy of the teacher app |
+| Cloud | Azure IoT Hub, Function, Table Storage, Static Web App | alarms, thinned status, GPS; teacher app + statistics |
+| Teacher app | browser (phone) | live view, recall, last coordinate of a lost child, statistics |
 
 Details: [`docs/protocol.md`](docs/protocol.md). Architecture review, cloud split and
 work plan: [`docs/architecture.md`](docs/architecture.md).
@@ -24,9 +25,13 @@ firmware/            PlatformIO project for all ESP32 boards
   lib/protocol/      shared packet format (protocol.h)
   src/app/           band + teacher application
   src/rssi_test/     RSSI measurement for milestone M1
-  test/              host test for protocol.h
-gateway/             Raspberry Pi: RabbitMQ config, event logger, Node-RED flow
-docs/                protocol, decisions, test protocols
+  src/hwtest/        hardware self-test (sensors, piezo, LEDs)
+  test/              host tests for the libraries
+gateway/             Raspberry Pi: RabbitMQ setup, event logger, cloud forwarder, systemd units
+app/                 teacher app (same files on the Pi and on Azure), statistics page
+cloud/               Azure: ingest function (IoT Hub -> tables), API for the app
+tools/               flashing, secrets, deploy to Pi and Azure, MQTT monitor
+docs/                protocol, architecture and decisions, cloud setup
 evaluation/          raw measurement data (CSV) + analysis scripts
 report/              final report, poster, figures
 ```
