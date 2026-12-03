@@ -58,6 +58,9 @@ Browser -> Static Web App (app/ + cloud/api) -> GET /api/state -> reads the tabl
 - Last known position: a band sends its position every 15 s from stage "drifting" and every 5 s from "critical".
   The app keeps only the newest one and shows it (map + Google Maps link) once the child has
   no connection any more. The Pi copy keeps it in the browser (localStorage) across a reload.
+- Statistics page `stats.html` (link "📊 Statistik"): alarms per hour/day by type, stage timeline
+  per child, table per child, range today / 7 / 30 days. Data: `GET /api/stats?days=` (cloud/api/stats,
+  table `alarms`, re-sent copies merged). `stats.html?demo` shows generated data; the Pi copy has no history.
 - Card colours follow the teacher band LEDs: green = with the group, orange = moving away / critical,
   red = no contact.
 - Limits: a child counts as lost after 75 s without status (local: 8 s); recall only works in the Pi copy.
