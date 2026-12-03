@@ -33,7 +33,7 @@ Child bands ──BLE advertising (mesh flooding)──► Teacher band ──Wi
 | D2 | **Node ID** 1 byte (teacher = 0, bands = 1…254), **group ID** 1 byte | Readable IDs; packets from other groups (other teams at the demo) are ignored |
 | D3 | Five message types: STATUS, ALARM, GPS, ACK, CMD | Minimal set for the stage model plus a return channel |
 | D4 | **Managed flooding**: TTL, duplicate cache, random relay jitter | Simple, robust, self-healing; routing trees are future work |
-| D5 | ALARM and GPS are **acknowledged** end-to-end by the teacher band; STATUS is not | Alarms must arrive; status is periodic anyway |
+| D5 | ALARM is **acknowledged** end-to-end by the teacher band; GPS and STATUS are not | Alarms must arrive; GPS and status are periodic anyway |
 | D6 | **Binary** packets over the air, **JSON** over MQTT | Advertising payload is limited to 31 bytes; JSON is easy for Node-RED and Python |
 | D7 | Isolation (stage 3) is detected by the **teacher band** via STATUS timeout; the band also detects it locally | An isolated band cannot report itself |
 | D8 | Serial output is **debug only** (lines starting with `#`) | Data path is fully wireless |
@@ -95,7 +95,8 @@ latest STATUS.
 
 ## 5. Reliability (WP2)
 
-- ALARM and GPS: retransmit after 500 ms without matching ACK, at most 5 times.
+- ALARM: every (re)transmission is a new message (new `seq`); retry after 1 s without matching ACK,
+  6 transmissions, then latched and re-sent every 5 s until ACKed. GPS and STATUS are not acknowledged.
 - Count retransmissions per message → data for experiment X3.
 
 ## 6. Timing (start values, calibrate in week 2)
@@ -105,7 +106,7 @@ latest STATUS.
 | STATUS interval | 2 s |
 | Teacher marks band isolated | 8 s without STATUS |
 | GPS interval in stage 1 / from stage 2 | 15 s / 5 s |
-| ACK timeout / max retries | 500 ms / 5 |
+| ALARM retry / fast tries / latched resend | 1 s / 6 / every 5 s |
 | Advertising interval | 100 ms |
 | BLE scan | continuous, passive, duplicates **not** filtered |
 | Advertising slot per queued packet | 300 ms |
