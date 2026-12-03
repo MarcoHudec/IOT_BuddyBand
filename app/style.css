@@ -120,6 +120,7 @@ a { color: inherit; }
 
 .card .gps { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; margin: 10px 0 0; padding: 7px 10px; border-radius: 10px;
              font-size: .85rem; background: var(--card); border: 1px solid var(--line); }
+.card .gps[hidden], .loc-links[hidden], .card button.link[hidden] { display: none; }
 .card .gps.last b { color: var(--s3); }
 .card .gps.wait { color: var(--muted); }
 .loc-links { margin-left: auto; display: inline-flex; gap: 10px; }

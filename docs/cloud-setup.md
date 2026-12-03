@@ -55,7 +55,7 @@ Browser -> Static Web App (app/ + cloud/api) -> GET /api/state -> reads the tabl
   (`BB_SKIP_FUNC=1` = web app only). Resources: consumer group `app`, Function App
   `buddyband-ingest-<sub>` (Consumption, Python 3.11), Static Web App `buddyband-app` (Free, API Python 3.10).
 - The Pi's `app/config.json` is never deployed; without it the app picks cloud mode on HTTPS.
-- Last known position: from stage "critical" a band sends its position every 5 s (firmware).
+- Last known position: a band sends its position every 15 s from stage "drifting" and every 5 s from "critical".
   The app keeps only the newest one and shows it (map + Google Maps link) once the child has
   no connection any more. The Pi copy keeps it in the browser (localStorage) across a reload.
 - Card colours follow the teacher band LEDs: green = with the group, orange = moving away / critical,
@@ -63,6 +63,7 @@ Browser -> Static Web App (app/ + cloud/api) -> GET /api/state -> reads the tabl
 - Limits: a child counts as lost after 75 s without status (local: 8 s); recall only works in the Pi copy.
 
 ## Quota check
-Alarms + stage changes ~500/day, summary 1/min ≈ 480/8 h, GPS during incidents (every 5 s while critical) ~120 →
-**≈ 1 100 messages/day**, plus STATUS for the cloud app (3 bands × 2/min × 8 h ≈ 2 900)
-→ **≈ 4 000 ≪ 8 000** (F1).
+Alarms + stage changes ~500/day, summary 1/min ≈ 480/8 h, GPS ~360
+(240 per band and hour "drifting", 720 per band and hour "critical") →
+**≈ 1 350 messages/day**, plus STATUS for the cloud app (3 bands × 2/min × 8 h ≈ 2 900)
+→ **≈ 4 250 < 8 000** (F1).

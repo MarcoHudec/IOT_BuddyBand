@@ -72,6 +72,7 @@ class Gps {
   uint32_t sentences() const { return parser_.sentences(); }
   uint32_t poweredSince() const { return on_since_; }
   uint32_t firstFixMs() const { return first_fix_ms_; }  // time-to-first-fix of the current power cycle, 0 = none yet
+  bool raw = false;      // debug: echo the NMEA sentences to Serial (command "gps raw")
  private:
   int en_ = -1;
   bool on_ = false;

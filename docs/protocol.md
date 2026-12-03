@@ -68,7 +68,7 @@ All multi-byte fields are little-endian (native ESP32 byte order).
 | --- | --- | --- | --- | --- |
 | STATUS | 1 | band → teacher, every 2 s | `stage` u8, `neighbours` u8, `best_rssi` i8, `battery` u8 (%), `nb[4]` = 4 × (`id` u8, `rssi` i8 median), strongest first, `id` 0xFF = empty (since v2) | 12 |
 | ALARM | 2 | band → teacher, on stage change | `stage` u8, `prev_stage` u8, `reason` u8 | 3 |
-| GPS | 3 | band → teacher, every 5 s from stage 2 | `lat` i32 (deg × 10⁷), `lon` i32 (deg × 10⁷), `fix_age` u8 (s) | 9 |
+| GPS | 3 | band → teacher, every 15 s in stage 1, every 5 s from stage 2; fixes older than 254 s are not sent | `lat` i32 (deg × 10⁷), `lon` i32 (deg × 10⁷), `fix_age` u8 (s) | 9 |
 | ACK | 4 | teacher → band | `dst` u8, `acked_seq` u16 | 3 |
 | CMD | 5 | teacher → band | `dst` u8, `cmd` u8 (1 = recall / beep, 2 = stop) | 2 |
 
@@ -104,7 +104,7 @@ latest STATUS.
 | --- | --- |
 | STATUS interval | 2 s |
 | Teacher marks band isolated | 8 s without STATUS |
-| GPS interval from stage 2 | 5 s |
+| GPS interval in stage 1 / from stage 2 | 15 s / 5 s |
 | ACK timeout / max retries | 500 ms / 5 |
 | Advertising interval | 100 ms |
 | BLE scan | continuous, passive, duplicates **not** filtered |
@@ -118,7 +118,7 @@ publishes JSON with PubSubClient.
 | Topic | When | Example payload |
 | --- | --- | --- |
 | `buddyband/<group>/band/<id>/status` | every STATUS received | `{"seq":120,"hops":1,"stage":0,"neighbours":2,"rssi":-61,"battery":87}` |
-| `buddyband/<group>/band/<id>/alarm` | ALARM received or isolation timeout | `{"seq":41,"hops":2,"stage":2,"prev":1,"reason":1}` |
+| `buddyband/<group>/band/<id>/alarm` | ALARM received or isolation timeout; `"delay_ms"` is added if it waited in the teacher band while MQTT was down | `{"seq":41,"hops":2,"stage":2,"prev":1,"reason":1}` |
 | `buddyband/<group>/band/<id>/gps` | GPS received | `{"seq":44,"hops":2,"lat":47.0432,"lon":8.3097,"fix_age":3}` |
 | `buddyband/<group>/summary` | every 2 s | `{"connected":3,"total":3}` |
 | `buddyband/<group>/cmd/<id>` | **subscribed** by teacher band | `{"cmd":"recall"}` |
