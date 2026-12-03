@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#1f6f5c">
+  <title>BuddyBand Statistik</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><circle cx='10' cy='16' r='7' fill='%233b82f6'/><circle cx='22' cy='16' r='7' fill='%23f59e0b'/></svg>">
+  <link rel="stylesheet" href="style.css?v=dev">
+  <link rel="stylesheet" href="stats.css?v=dev">
+</head>
+<body>
+  <header class="top">
+    <div class="brand">
+      <svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="11" cy="16" r="8" fill="#3b82f6"/><circle cx="21" cy="16" r="8" fill="#f59e0b" fill-opacity=".9"/></svg>
+      <div><b>BuddyBand</b><small id="trip">Statistik</small></div>
+    </div>
+    <a class="pill navlink" href="index.html">← Live-Ansicht</a>
+  </header>
+
+  <main class="stats">
+    <div class="filters" role="group" aria-label="Zeitraum">
+      <button type="button" data-days="1">Heute</button>
+      <button type="button" data-days="7">7 Tage</button>
+      <button type="button" data-days="30">30 Tage</button>
+      <span id="status" class="muted"></span>
+    </div>
+
+    <p id="message" class="hint" hidden></p>
+
+    <section class="kpis" id="kpis" aria-label="Kennzahlen"></section>
+
+    <section class="panel">
+      <h2 id="bars-title">Meldungen</h2>
+      <div id="bars" class="chart"></div>
+      <ul class="legend" id="bars-legend"></ul>
+      <details><summary>Als Tabelle</summary><div id="bars-table" class="table-wrap"></div></details>
+    </section>
+
+    <section class="panel">
+      <h2>Verlauf pro Kind</h2>
+      <div id="timeline" class="chart"></div>
+      <ul class="legend" id="timeline-legend"></ul>
+      <p class="note">Aus den Stufenwechseln der Bänder. Grau = keine Daten: vor der ersten Meldung,
+        nach 15 min ohne Kontakt (Band vermutlich aus) oder nach 3 h ohne jede Meldung (System aus).</p>
+    </section>
+
+    <section class="panel">
+      <h2>Pro Kind</h2>
+      <div id="per-child" class="table-wrap"></div>
+    </section>
+  </main>
+
+  <div id="tip" class="tip" role="tooltip" hidden></div>
+  <script type="module" src="stats.js?v=dev"></script>
+</body>
+</html>

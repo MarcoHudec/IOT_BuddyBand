@@ -26,6 +26,8 @@ constexpr uint32_t REED_OPEN_MS         = 500;   // clasp open this long (after 
 constexpr uint8_t  TAP_THRESHOLD        = 0x18;  // MMA8452Q pulse threshold, 0.063 g/LSB (~1.5 g)
 constexpr uint32_t GPS_OFF_DELAY_MS     = 60000; // GPS off this long after returning to "complete"
 constexpr uint32_t GPS_INTERVAL_MS      = 5000;  // GPS packet period from stage "critical"
+constexpr uint32_t GPS_DRIFT_MS         = 15000; // ... and already while "drifting" (slower: IoT Hub quota, airtime)
+constexpr uint32_t GPS_MAX_AGE_S        = 255;   // older fixes are not sent: fix_age (u8) could not tell their age
 constexpr uint32_t BAND_REMIND_MS       = 15000; // child band repeats its warning beep (critical/isolated)
 constexpr uint32_t TEACHER_REALARM_MS   = 10000; // same alarm from same band: beep again only after this
 

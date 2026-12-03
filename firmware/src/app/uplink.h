@@ -5,6 +5,7 @@
 // Topics (group g, band id):
 //   buddyband/g/band/id/status   retained, every STATUS  {"seq","hops","stage","neighbours","rssi","battery"}
 //   buddyband/g/band/id/alarm    every ALARM copy + teacher timeout {"seq","hops","stage","prev","reason"}
+//                                buffered while MQTT is down, then sent with "delay_ms"
 //   buddyband/g/band/id/gps      every GPS                {"seq","hops","lat","lon","fix_age"}
 //   buddyband/g/summary          every 2 s                {"connected","total","led"}
 //   buddyband/g/teacher/online   retained, "true" / LWT "false" (architecture.md D11)
@@ -28,6 +29,7 @@ bool online();
 const char* stateText();
 uint32_t published();
 uint32_t failed();
+uint32_t waiting();  // alarms buffered until MQTT is back
 
 void publishStatus(const bb::Packet& p);
 void publishAlarm(const bb::Packet& p);
