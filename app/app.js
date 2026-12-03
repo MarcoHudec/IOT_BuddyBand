@@ -419,6 +419,7 @@ async function main() {
   LOST_MS = (cfg.lost_s ?? (cfg.mode === "cloud" ? 75 : 8)) * 1000;
   source = cfg.mode === "cloud" ? new CloudSource(cfg) : cfg.mode === "demo" ? new DemoSource(cfg) : new LocalSource(cfg);
   document.getElementById("trip").textContent = `${cfg.trip || "Ausflug"} · Gruppe ${cfg.group}`;
+  if (cfg.mode === "demo") document.getElementById("stats-link").href = "stats.html?demo";
   document.getElementById("local-link").href = cfg.local_url || "http://raspberrypi47.local:8080";
   document.getElementById("bands").addEventListener("click", (e) => {   // delegated: survives updates
     const btn = e.target.closest("button[data-recall]");

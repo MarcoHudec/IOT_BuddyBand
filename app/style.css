@@ -34,6 +34,9 @@ a { color: inherit; }
 .pill.offline { color: var(--s3); } .pill.offline::before { background: var(--s3); }
 .pill.connecting { color: var(--muted); }
 
+.navlink { text-decoration: none; color: var(--fg); }
+.navlink::before { display: none; }
+
 /* ---------------------------------------------------------------- group banner */
 .banner { --c: var(--none); max-width: 1080px; margin: 16px auto 0; padding: 16px 18px; border-radius: var(--radius);
           background: color-mix(in srgb, var(--c) 14%, var(--card)); border: 1px solid color-mix(in srgb, var(--c) 35%, var(--line));

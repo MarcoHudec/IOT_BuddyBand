@@ -82,7 +82,7 @@ mkdir -p "$BUILD/app" "$BUILD/api"
 # never ship the Pi's config.json (MQTT password); the cloud copy runs without one (-> cloud mode)
 tar -C app --exclude=config.json -cf - . | tar -C "$BUILD/app" -xf -
 VER="$(git rev-parse --short HEAD 2>/dev/null || echo x)-$(date +%s)"
-sed -i "s/?v=dev/?v=$VER/g" "$BUILD/app/index.html" "$BUILD/app/app.js" "$BUILD/app/sources.js"
+sed -i "s/?v=dev/?v=$VER/g" "$BUILD/app/index.html" "$BUILD/app/app.js" "$BUILD/app/sources.js" "$BUILD/app/stats.html" "$BUILD/app/stats.js"
 tar -C cloud/api --exclude=__pycache__ -cf - . | tar -C "$BUILD/api" -xf -
 # ship the Python packages with the API (SWA managed functions, Python 3.10, Linux x64)
 grep -v '^azure-functions' cloud/api/requirements.txt > "$BUILD/api-req.txt"   # the worker brings azure-functions

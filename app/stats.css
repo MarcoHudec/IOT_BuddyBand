@@ -1,0 +1,58 @@
+/* Statistics page (stats.html). Uses the tokens of style.css; chart colours below.
+   Event types: categorical slots 1-4 (validated light + dark, dataviz palette).
+   Stages: the stage colours of the live view (green / orange / red like the teacher band LEDs). */
+:root {
+  --c1: #2a78d6; --c2: #eb6834; --c3: #1baf7a; --c4: #eda100;
+  --grid: #e9e5dc; --axis: #c3c2b7; --nodata: #e4e0d8;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --c1: #3987e5; --c2: #d95926; --c3: #199e70; --c4: #c98500;
+          --grid: #2a3330; --axis: #3a4440; --nodata: #2c3532; }
+}
+
+.stats { display: grid; gap: 16px; padding-top: 16px; }
+
+.filters { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.filters button { font: inherit; font-size: .9rem; padding: 6px 14px; border-radius: 999px; cursor: pointer;
+                  border: 1px solid var(--line); background: var(--card); color: var(--fg); }
+.filters button[aria-pressed="true"] { background: var(--fg); color: var(--bg); border-color: var(--fg); font-weight: 700; }
+.filters #status { margin-left: 6px; font-size: .85rem; }
+
+.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
+.kpi { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px 14px; box-shadow: var(--shadow); }
+.kpi span { display: block; font-size: .8rem; color: var(--muted); }
+.kpi b { display: block; font-size: clamp(1.4rem, 5vw, 1.9rem); line-height: 1.15; margin-top: 2px; }
+.kpi small { color: var(--muted); font-size: .8rem; }
+.kpi .sw { display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-right: 6px; vertical-align: 0; }
+
+.chart { position: relative; width: 100%; }
+.chart svg { display: block; width: 100%; height: auto; overflow: visible; }
+.chart .grid { stroke: var(--grid); stroke-width: 1; }
+.chart .base { stroke: var(--axis); stroke-width: 1; }
+.chart text { fill: var(--muted); font-size: 11px; }
+.chart text.lane { fill: var(--fg); font-size: 12px; font-weight: 600; }
+.chart .hit { fill: transparent; cursor: default; }
+.chart .hit:hover + g rect, .chart g.hl rect { opacity: .82; }
+.chart .empty { fill: var(--muted); font-size: 13px; text-anchor: middle; }
+.f1 { fill: var(--c1); } .f2 { fill: var(--c2); } .f3 { fill: var(--c3); } .f4 { fill: var(--c4); }
+.st0 { fill: var(--s0); } .st1 { fill: var(--s1); } .st2 { fill: var(--s2); } .st3 { fill: var(--s3); } .stx { fill: var(--nodata); }
+
+.legend .sw { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
+.sw.f1 { background: var(--c1); } .sw.f2 { background: var(--c2); } .sw.f3 { background: var(--c3); } .sw.f4 { background: var(--c4); }
+.sw.st0 { background: var(--s0); } .sw.st1 { background: var(--s1); } .sw.st2 { background: var(--s2); }
+.sw.st3 { background: var(--s3); } .sw.stx { background: var(--nodata); }
+
+details { margin-top: 8px; font-size: .9rem; }
+summary { cursor: pointer; color: var(--muted); }
+.table-wrap { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: .88rem; margin-top: 6px; }
+th, td { text-align: right; padding: 6px 8px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+th:first-child, td:first-child { text-align: left; }
+th { color: var(--muted); font-weight: 600; font-size: .8rem; }
+td .avatar.sm { display: inline-grid; margin-right: 6px; vertical-align: -6px; }
+
+.tip { position: fixed; z-index: 3000; pointer-events: none; max-width: 260px; padding: 8px 10px; border-radius: 10px;
+       background: var(--card); color: var(--fg); border: 1px solid var(--line); box-shadow: 0 4px 16px rgb(0 0 0 / 18%);
+       font-size: .82rem; line-height: 1.4; }
+.tip b { display: block; margin-bottom: 2px; }
+.tip .sw { display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-right: 6px; }
