@@ -16,7 +16,7 @@ const STAGES = [
 let LOST_MS = 8000;
 const TEACHER = 0;
 // GPS: bands send a position from stage "drifting" (every 15 s, from "critical" every 5 s; firmware config.h).
-// The app shows only the last one, and only once the connection is gone ("last known position").
+// The app keeps only the newest one and shows it as coordinates once the connection is gone.
 const COLORS = ["#334155", "#3b82f6", "#8b5cf6", "#ec4899", "#14b8a6", "#f97316", "#0ea5e9", "#a855f7", "#84cc16"];
 
 const state = {
@@ -182,7 +182,6 @@ function render() {
   renderCards(now);
   renderNet(now);
   renderFeed();
-  updateMap(now);
 }
 
 // Compares with the last string, not with el.innerHTML: the browser rewrites HTML/SVG, so that never matched.
@@ -201,9 +200,7 @@ function renderCards(now) {
       el = document.createElement("article");
       el.dataset.band = b.id;
       el.innerHTML = `<div class="body"></div>
-        <div class="gps" hidden>📍 <span class="gps-text"></span><span class="loc-links">
-          <button type="button" class="link" data-show="${b.id}">Auf Karte</button>
-          <a target="_blank" rel="noopener">Google Maps</a></span></div>
+        <div class="gps" hidden></div>
         ${source.canSend ? `<button data-recall="${b.id}">🔔 ${esc(name(b.id))} zurückrufen</button>` : ""}`;
       const next = [...grid.children].find((c) => Number(c.dataset.band) > b.id);   // keep numeric order
       grid.insertBefore(el, next || null);
@@ -215,16 +212,14 @@ function renderCards(now) {
   }
 }
 
-// Only for a lost child: where was it last seen?
+// Only for a lost child: its last coordinate (5 decimals = about 1 m), nothing else.
 function updateLocation(el, b, now) {
   el.hidden = !isLost(b, now);
   if (el.hidden) return;
   const g = b.gps;
   el.className = `gps ${g ? "last" : "wait"}`;
-  setHtml(el.querySelector(".gps-text"), g ? `<b>Letzter bekannter Standort</b> · ${ago(b.gpsAt, now)}` : "Kein GPS-Standort empfangen");
-  el.querySelector(".loc-links").hidden = !g;
-  el.querySelector(".link").hidden = !window.L;        // no map without internet
-  if (g) el.querySelector("a").href = `https://maps.google.com/?q=${g.lat},${g.lon}`;
+  setHtml(el, g ? `<span>📍 Letzte Koordinate <small>(${ago(b.gpsAt, now)})</small></span>
+      <b class="coord">${g.lat.toFixed(5)}, ${g.lon.toFixed(5)}</b>` : "📍 Keine Koordinate empfangen");
 }
 
 function card(b, now) {
@@ -352,46 +347,6 @@ function toast(msg) {
   clearTimeout(toast.t); toast.t = setTimeout(() => (el.hidden = true), 2500);
 }
 
-// ------------------------------------------------------------------ map (only with internet)
-// Only children without connection: a red pin at their last known position.
-let map, pins = new Map(), fittedIds = "";
-function updateMap(now = Date.now()) {
-  const wrap = document.getElementById("map-wrap");
-  const shown = children().filter((b) => b.gps && isLost(b, now));
-  if (!shown.length || !window.L) { wrap.hidden = true; fittedIds = ""; return; }
-  const firstShow = wrap.hidden;
-  wrap.hidden = false;
-  if (!map) {
-    map = L.map("map");
-    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { attribution: "© OpenStreetMap", maxZoom: 19 }).addTo(map);
-  }
-  if (firstShow) map.invalidateSize();
-  for (const [id, m] of pins) if (!shown.some((b) => b.id === id)) { m.remove(); pins.delete(id); }
-  for (const b of shown) {
-    let m = pins.get(b.id);
-    if (!m) {
-      m = L.marker([b.gps.lat, b.gps.lon], { icon: L.divIcon({ className: "pin s3", iconSize: [30, 30], iconAnchor: [15, 15],
-            html: `<span class="avatar sm" style="--a:${color(b.id)}">${esc(initial(b.id))}</span>` }) })
-        .addTo(map).bindTooltip("", { permanent: true, direction: "right", offset: [14, 0] });
-      pins.set(b.id, m);
-    }
-    m.setLatLng([b.gps.lat, b.gps.lon]);
-    m.setTooltipContent(`${esc(name(b.id))} · zuletzt hier, ${ago(b.gpsAt, now)}`);
-  }
-  const ids = shown.map((b) => b.id).join(",");
-  if (ids !== fittedIds) {                            // re-fit when a child appears or disappears
-    fittedIds = ids;
-    map.fitBounds(L.latLngBounds(shown.map((b) => [b.gps.lat, b.gps.lon])).pad(0.5), { maxZoom: 17 });
-  }
-}
-
-function showOnMap(id) {
-  const b = state.bands.get(id);
-  if (!b?.gps || !map) return;
-  document.getElementById("map-wrap").scrollIntoView({ behavior: "smooth", block: "center" });
-  map.setView([b.gps.lat, b.gps.lon], Math.max(map.getZoom(), 17));
-}
-
 // ------------------------------------------------------------------ sound
 let audio;
 function alertSound(times) {
@@ -424,8 +379,6 @@ async function main() {
   document.getElementById("bands").addEventListener("click", (e) => {   // delegated: survives updates
     const btn = e.target.closest("button[data-recall]");
     if (btn) recall(Number(btn.dataset.recall));
-    const show = e.target.closest("button[data-show]");
-    if (show) showOnMap(Number(show.dataset.show));
   });
   loadGps();
   render();

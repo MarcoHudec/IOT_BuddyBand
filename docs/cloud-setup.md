@@ -56,7 +56,7 @@ Browser -> Static Web App (app/ + cloud/api) -> GET /api/state -> reads the tabl
   `buddyband-ingest-<sub>` (Consumption, Python 3.11), Static Web App `buddyband-app` (Free, API Python 3.10).
 - The Pi's `app/config.json` is never deployed; without it the app picks cloud mode on HTTPS.
 - Last known position: a band sends its position every 15 s from stage "drifting" and every 5 s from "critical".
-  The app keeps only the newest one and shows it (map + Google Maps link) once the child has
+  The app keeps only the newest one and shows it as coordinates (lat, lon, 5 decimals) once the child has
   no connection any more. The Pi copy keeps it in the browser (localStorage) across a reload.
 - Statistics page `stats.html` (link "📊 Statistik"): alarms per hour/day by type, stage timeline
   per child, table per child, range today / 7 / 30 days. Data: `GET /api/stats?days=` (cloud/api/stats,
